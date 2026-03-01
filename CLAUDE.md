@@ -1,7 +1,7 @@
 <!-- MANUAL -->
 # brain_explore — Intelligent Exploration System
 
-*Domain-agnostic tool for structured thinking and knowledge exploration*
+*Domain-agnostic tool for structured thinking and knowledge exploration, designed for ADHD brains*
 
 > **Ground Truth:** `docs/IES-SYSTEM-DESIGN.md`
 >
@@ -19,40 +19,22 @@
 | Layer | Component | Purpose |
 |-------|-----------|---------|
 | 1 | Knowledge Graph | 179 books → entities/relationships (Neo4j) |
-| 2 | Backend APIs | FastAPI, 411 tests passing |
+| 2 | Backend APIs | FastAPI, 36 test files, ~28K LOC |
 | 3 | SiYuan Plugin | Dashboard, 5 thinking modes, flow exploration |
 | 4 | IES Reader | E-book reader with entity overlay and flow panel |
 
-## Current Sprint (Dec 9, 2025)
+## Project Status
 
-**Phase 1 Design System: In Progress**
+**Phase 2c: 100% Complete** — Cross-app session sync, enrichment pipeline, extraction engine, journey patterns
 
-✅ Completed (Phase 2c - 100%):
-- Cross-app session sync (IES Reader ↔ SiYuan)
-- Pass 2/3 enrichment pipeline (relationships + LLM)
-- Extraction Engine with UI integration
-- All 5 thinking templates
-- Highlight sync with block attributes
-- P1/P2 Reader integration (What's New, Timeline)
-- Redis migration for session persistence
-- Centralized journey event logging (JourneyLogger)
-- Journey continuity API (`/session-state/continue`)
-- Journey pattern analysis (entity clustering, path detection, recommendations)
+**Phase 1 Design System: Complete** — Design tokens (158), Storybook v8.5, 6 Phase 1 + 5 foundation components, WCAG AA
 
-✅ Completed (Phase 1 - Design System):
-- Design tokens package with 158 tokens (colors, spacing, typography, motion)
-- Storybook v8.5 with a11y addon
-- Accessibility: prefers-reduced-motion support (CSS + React hook)
-- WCAG contrast fixes in SiYuan plugin
-- Component library: 6 Phase 1 components (EntityBadge, QuestionClassBadge, ProgressRing, SearchInput, EntityCard, BreadcrumbTrail)
-- All components with Storybook stories and full accessibility support
-
-**Next:** Visual regression testing with Chromatic
+**Next:** Visual regression testing with Chromatic, Phase 2 component expansion
 
 ## Quick Start
 
 ```bash
-# Infrastructure
+# Infrastructure (Neo4j, Redis, Qdrant, Calibre, SiYuan)
 docker compose up -d
 
 # Backend (port 8081)
@@ -63,32 +45,77 @@ cd ies/reader && pnpm dev
 
 # SiYuan Plugin (in worktree)
 cd .worktrees/siyuan/ies/plugin && pnpm dev
+
+# Storybook (port 6006)
+cd ies/reader && pnpm storybook
+
+# Design Tokens
+cd ies/design-tokens && npm run build
 ```
 
 ## Project Structure
 
 ```
 brain_explore/
-├── ies/backend/          # FastAPI (Layer 2)
-├── ies/design-tokens/    # Design tokens package (Style Dictionary)
-├── ies/reader/           # IES Reader (Layer 4)
-├── library/graph/        # Neo4j client, entity extraction
-├── .worktrees/siyuan/    # SiYuan plugin (Layer 3)
-└── docs/                 # Documentation
+├── ies/
+│   ├── backend/              # FastAPI backend (Layer 2)
+│   │   ├── src/ies_backend/
+│   │   │   ├── main.py       # App entry, 23 routers registered
+│   │   │   ├── config.py     # Env-based settings (IES_ prefix)
+│   │   │   ├── api/          # 28 endpoint modules
+│   │   │   ├── schemas/      # 28 Pydantic model modules
+│   │   │   ├── services/     # 50+ service classes (core logic)
+│   │   │   └── extractors/   # PDF, web, YouTube content extraction
+│   │   └── tests/            # 36 test files
+│   ├── reader/               # IES Reader — React + TypeScript (Layer 4)
+│   │   ├── src/
+│   │   │   ├── components/   # 18 components (Phase 1 + foundation + flow)
+│   │   │   ├── hooks/        # 8 custom hooks
+│   │   │   ├── services/     # 10 API client modules
+│   │   │   ├── store/        # Zustand state (flowStore.ts)
+│   │   │   ├── styles/       # motion.css, design-system.css
+│   │   │   └── types/        # API type definitions
+│   │   └── .storybook/       # Storybook v8.5 config
+│   └── design-tokens/        # @ies/design-tokens v2.0.0
+│       ├── tokens/           # Source JSON (colors, spacing, typography, motion)
+│       └── dist/             # Built CSS/SCSS/JS/TS outputs
+├── library/                  # Python knowledge processing layer
+│   ├── graph/                # Neo4j client, entity extraction, reframes
+│   ├── ingest/               # chunk.py, embed.py, extract.py
+│   └── search/               # hybrid.py (vector + keyword)
+├── .worktrees/
+│   ├── siyuan/               # SiYuan plugin (feature/siyuan-evolution)
+│   └── ies-reader/           # IES Reader (feature/ies-reader-enhancement)
+├── docs/                     # 270+ markdown files
+│   ├── design/               # 8 design docs + interactive playground
+│   └── plans/                # Implementation plans
+├── .claude/                  # Claude Code config
+│   ├── commands/             # 9 slash commands
+│   └── agents/               # 8 agent personas
+├── .agents/                  # Multi-agent collaboration (Claude/Codex/Gemini)
+└── .github/workflows/        # Chromatic visual regression CI
 ```
 
 ## Key Commands
 
 ```bash
-# Tests
+# Backend tests
 cd ies/backend && uv run pytest
+cd ies/backend && uv run pytest -v tests/test_session_state_service.py  # specific
+
+# Lint
+cd ies/backend && uv run ruff check src/
+cd ies/reader && pnpm lint
 
 # Docker
-docker compose up -d      # Start
+docker compose up -d      # Start all services
 docker compose ps         # Status
 
+# Health checks
+curl http://localhost:8081/health
+
 # Git
-git log --oneline -10     # Recent commits
+git log --oneline -10
 ```
 
 ## Worktrees
@@ -101,6 +128,25 @@ git log --oneline -10     # Recent commits
 
 **Archived:** `.worktrees/readest/` — DO NOT USE
 
+## Docker Services
+
+| Service | Port(s) | Purpose |
+|---------|---------|---------|
+| Neo4j | 7474 (browser), 7687 (bolt) | Knowledge graph, auth: `neo4j/brainexplore` |
+| Redis | 6379 | Session persistence, journey data |
+| Qdrant | 6333, 6334 | Vector search / embeddings |
+| Calibre | 8083 | E-book library management |
+| SiYuan | 6806 | Note-taking app (auth bypass enabled) |
+
+## Environment Variables
+
+Required (see `.env.example` for full list):
+- `ANTHROPIC_API_KEY` — Claude API for extraction and chat
+- `OPENAI_API_KEY` — Embeddings for literature linking
+- `IES_SIYUAN_TOKEN` — SiYuan authentication token
+
+Key defaults: `IES_NEO4J_PASSWORD=brainexplore`, `IES_BACKEND_PORT=8081`, `IES_USER_ID=chris`, `IES_DOMAIN=therapy`
+
 ## Critical Constraints
 
 **DO NOT:**
@@ -111,43 +157,29 @@ git log --oneline -10     # Recent commits
 **ALWAYS:**
 - Check git status before starting
 - Run tests after changes
-- Use Serena symbolic tools for code exploration
 - Check ground truth docs for architecture questions
 
 ## On-Demand Resources
 
-For detailed implementation info, use these resources instead of expecting everything here:
-
 | Need | Resource |
 |------|----------|
-| API endpoints | `docs/ARCHITECTURE-AND-INTERACTIONS.md` |
-| Implementation status | `docs/GAP-ANALYSIS-2025-12-09.md` (100% complete, Phase 2c done) |
-| **SiYuan folder structure** | `docs/SIYUAN-FOLDER-STRUCTURE.md` (10 top folders, seedlings/sessions hierarchy) |
-| **User Journey Analysis** | `docs/USER-JOURNEY-ANALYSIS-2025-12-09.md` (67 issues: 18 critical, 24 high) |
-| **Cross-App Journey Analysis** | `docs/CROSS-APP-JOURNEY-ANALYSIS-2025-12-09.md` (5 journey scenarios, state transfer matrix) |
-| **UX/UI Design Package** | `docs/design/00-design-package-index.md` (323KB, 8 complete docs) |
-| **Design Playground** | `docs/design/interactive-design-playground.html` (6 themes, live component preview) |
-| **Aesthetic Options** | `docs/design/08-aesthetic-directions-and-component-systems.md` (53KB, 6 themes + 4 component systems) |
-| **UX Issues** | `docs/UX-CRITIQUE-2025-12-09.md` (30 issues, severity-rated) |
-| **Flow Mode Redesign** | `docs/design/06-flow-mode-blueprint.md` (Graph viz specification) |
-| **Design System** | `docs/design/04-design-language-guide.md` (Colors, typography, motion) |
-| **Implementation Plan** | `docs/design/07-implementation-roadmap.md` (12-week roadmap, 480h) |
-| **Accessibility (Reduced Motion)** | `docs/ACCESSIBILITY-REDUCED-MOTION.md` (prefers-reduced-motion implementation guide) |
-| **WCAG Contrast Audit** | `docs/WCAG-CONTRAST-AUDIT-2025-12-09.md` (Dec 9 audit, 100% WCAG AA compliance) |
+| API endpoints & session state schema | `docs/ARCHITECTURE-AND-INTERACTIONS.md` |
+| Implementation status | `docs/GAP-ANALYSIS-2025-12-09.md` |
+| SiYuan folder structure | `docs/SIYUAN-FOLDER-STRUCTURE.md` |
+| UX/UI Design Package (323KB) | `docs/design/00-design-package-index.md` |
+| Design Playground | `docs/design/interactive-design-playground.html` |
+| Accessibility (Reduced Motion) | `docs/ACCESSIBILITY-REDUCED-MOTION.md` |
+| WCAG Contrast Audit | `docs/WCAG-CONTRAST-AUDIT-2025-12-09.md` |
+| User Journey Analysis (67 issues) | `docs/USER-JOURNEY-ANALYSIS-2025-12-09.md` |
+| Cross-App Journey Analysis | `docs/CROSS-APP-JOURNEY-ANALYSIS-2025-12-09.md` |
+| UX Critique (30 issues) | `docs/UX-CRITIQUE-2025-12-09.md` |
+| Flow Mode Redesign | `docs/design/06-flow-mode-blueprint.md` |
+| Design Language Guide | `docs/design/04-design-language-guide.md` |
+| Implementation Roadmap (12 weeks) | `docs/design/07-implementation-roadmap.md` |
 | Calibre integration | `docs/plans/2025-12-04-calibre-integration-design.md` |
 | Pass 2/3 pipeline | `docs/plans/2025-12-09-pass-2-relationship-extraction.md` |
 | Session sync design | `docs/plans/2025-12-09-context-sync-design.md` |
 | Changelog | `docs/CHANGELOG.md` |
-
-## Serena Memories
-
-Query on-demand with `mcp__serena__read_memory`:
-
-| Memory | Content |
-|--------|---------|
-| `project-status-dec9` | Current status, document hierarchy |
-| `ies_architecture` | Technical implementation details |
-| `deprecated-readest` | Warning about archived Readest |
 
 ## Working Style
 
@@ -161,8 +193,12 @@ Claude acts as project manager. Identify optimal next action and proceed — don
 |-----------|---------|
 | Backend | `cd ies/backend && uv run uvicorn ies_backend.main:app --reload --port 8081` |
 | Backend Tests | `cd ies/backend && uv run pytest` |
+| Backend Lint | `cd ies/backend && uv run ruff check src/` |
+| Backend Type Check | `cd ies/backend && uv run mypy src/` |
 | IES Reader | `cd ies/reader && pnpm dev` |
+| Reader Lint | `cd ies/reader && pnpm lint` |
 | Storybook | `cd ies/reader && pnpm storybook` (port 6006) |
+| Build Storybook | `cd ies/reader && pnpm build-storybook` |
 | Design Tokens | `cd ies/design-tokens && npm run build` |
 | Docker | `docker compose up -d` |
 | SiYuan Plugin | `cd .worktrees/siyuan/ies/plugin && pnpm dev` |
@@ -173,235 +209,183 @@ Claude acts as project manager. Identify optimal next action and proceed — don
 
 > **Full details:** See `docs/ARCHITECTURE-AND-INTERACTIONS.md`
 
-**Backend API Routes** (registered in `main.py`):
+### Backend API Routes (23 routers in `main.py`)
 
-| Route | Purpose |
-|-------|---------|
-| `/context` | Context CRUD, parsing, search |
-| `/questions` | Question CRUD, relevant passages |
-| `/graph` | Entity search, facets, relationships |
-| `/session-state` | Cross-app sync (IES Reader ↔ SiYuan) with journey continuity |
-| `/highlights` | Highlight CRUD with SiYuan sync |
-| `/visits` | "What's new" tracking |
-| `/journey-timeline` | Exploration history |
-| `/journey-patterns` | Pattern analysis, entity clustering, recommendations |
-| `/extraction` | Context-aware entity extraction |
-| `/books` | Calibre catalog, covers, files |
-| `/reframes` | Concept metaphors/analogies |
-| `/templates` | Thinking mode templates |
+| Prefix | Module | Purpose |
+|--------|--------|---------|
+| `/profile` | `profile` | User profile management |
+| `/session` | `session` | Session lifecycle |
+| `/question-engine` | `question_engine` | 9 question types |
+| `/graph` | `graph`, `book_entities` | Entity search, facets, relationships |
+| `/session-state` | `session_state` | Cross-app sync (Redis-backed) |
+| `/questions` | `questions` | Question CRUD |
+| `/reframes` | `reframe` | Concept metaphors/analogies |
+| `/inbox`, `/capture` | `inbox` | Idea capture (dual paths for migration) |
+| *(none)* | `context` | Context CRUD, parsing, search |
+| *(none)* | `highlights` | Highlight CRUD |
+| *(none)* | `highlight_sync` | Reader → SiYuan highlight sync |
+| *(none)* | `extraction` | Context-aware entity extraction |
+| *(none)* | `books` | Calibre catalog, covers, files |
+| *(none)* | `journey` | Journey endpoints |
+| *(none)* | `journey_timeline` | Exploration history |
+| *(none)* | `journey_patterns` | Pattern analysis, entity clustering |
+| *(none)* | `visit_tracking` | "What's new" tracking |
+| *(none)* | `thinking` | Thinking modes |
+| *(none)* | `flow_session` | Flow mode sessions |
+| *(none)* | `conversations` | Conversation management |
+| *(none)* | `personal` | Personal graph |
+| *(none)* | `sources` | Source document management |
+| *(none)* | `sync` | Sync operations |
+| *(none)* | `template` | Thinking templates |
+| *(none)* | `concept` | Concept management |
+| *(none)* | `quick_add` | Quick capture |
+| *(none)* | `block_attributes` | SiYuan block metadata |
 
-**Session State API** (`/session-state`) — Redis-backed cross-app continuity:
-- `GET /{user_id}` — Get current session state (404 if no active session)
-- `PATCH /{user_id}` — Update state (partial updates, creates if missing)
-- `POST /{user_id}/heartbeat` — Keepalive (updates last_activity_at)
-- `GET /{user_id}/history` — State change history (limit param, newest first)
-- `DELETE /{user_id}` — Clear session (records session_ended event)
-- `GET /{user_id}/continue` — Journey continuity data with deep links
-- `GET /{user_id}/is-active` — Check if session active (within 30min timeout)
+### Session State API (`/session-state`) — Redis-backed cross-app continuity
 
-**Key Services:**
-- `SessionStateService` — Cross-app state sync with Redis persistence (Redis backend, 24h TTL, 30min session timeout)
-  - Journey trail tracking (max 50 items, most recent first)
-  - Reading position sync (CFI-based for EPUB precision)
-  - Context/Question state management
-  - Heartbeat mechanism for session keepalive
-  - Change type detection (context_opened, question_selected, book_opened, reading_progress, entity_visited)
-- `RedisClient` — Async Redis singleton with connection pooling
-- `JourneyLogger` — Centralized event logging to Neo4j timeline
-- `ExtractionEngine` — Context-aware entity extraction (600 lines)
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/{user_id}` | Get current session state (404 if none) |
+| `PATCH` | `/{user_id}` | Update state (partial, creates if missing) |
+| `POST` | `/{user_id}/heartbeat` | Keepalive (updates last_activity_at) |
+| `GET` | `/{user_id}/history` | State change history (newest first) |
+| `DELETE` | `/{user_id}` | Clear session |
+| `GET` | `/{user_id}/continue` | Journey continuity with deep links |
+| `GET` | `/{user_id}/is-active` | Check if active (30min timeout) |
+
+### Key Backend Services
+
+**Database Layer:**
+- `Neo4jClient` — Async singleton, session context manager, full-text index management
+- `RedisClient` — Async singleton with connection pooling
+
+**Core Knowledge:**
+- `GraphService` (1,160 LOC) — Entity search, facets, relationships, path finding
+- `ExtractionEngine` (600 LOC) — Context-aware LLM entity extraction with Neo4j persistence
+- `EnrichmentService` (843 LOC) — Multi-pass pipeline (entities → relationships → LLM)
+- `PassageRankingService` — Question-driven passage ranking
+
+**Session & State:**
+- `SessionStateService` (477 LOC) — Cross-app sync, journey trail (max 50), reading position (CFI-based), heartbeat, change type detection
+- `JourneyLogger` — Centralized event logging to Neo4j
+- `JourneyTimelineService` (585 LOC) — Aggregates ContextJourneyEntry + BreadcrumbJourney
+- `JourneyPatternService` (446 LOC) — Entity clustering, frequent patterns, recommendations
+
+**Integration:**
+- `SiYuanClient` (457 LOC) — SiYuan notebook API
+- `CalibreService` — Book catalog integration
 - `HighlightSyncService` — Reader → SiYuan sync with journey logging
-- `PassageRankingService` — Question-driven reading
-- `JourneyTimelineService` — Aggregates ContextJourneyEntry + BreadcrumbJourney
-- `JourneyPatternService` — Pattern analysis (entity clustering, frequent entities, common paths, recommendations)
+- `ContextNoteParser` (463 LOC) — SiYuan note parsing
 
-**Entity Types (14):**
+### Domain Model
+
+**14 Entity Types:**
 - Domain: Concept, Person, Theory, Framework, Assessment
 - Personal: Spark, Insight, Thread, FavoriteProblem, Reframe
 - Patterns: Pattern, DynamicPattern, StoryInsight, SchemaBreak
 
-**Question Engine (9 classes):**
+**9 Question Classes:**
 Schema-Probe, Boundary, Dimensional, Causal, Counterfactual, Anchor, Perspective-Shift, Meta-Cognitive, Reflective-Synthesis
 
 **Session State Schema:**
-- Core state: `active_context_id`, `active_question_id`, `current_book` (ReadingPosition)
-- Journey continuity: `current_entity_id`, `current_entity_name`, `journey_trail[]`, `last_app_source`
+- Core: `active_context_id`, `active_question_id`, `current_book` (ReadingPosition)
+- Journey: `current_entity_id`, `current_entity_name`, `journey_trail[]`, `last_app_source`
 - Timestamps: `last_activity_at`, `created_at`, `updated_at`
-- History tracking: Change types (context_opened, question_selected, book_opened, reading_progress, entity_visited)
+- Change types: context_opened, question_selected, book_opened, reading_progress, entity_visited
 
-**Journey Trail Item:**
-- Entity: `entity_id`, `entity_name`, `entity_type`
-- Source: `source_app` (reader | siyuan), `timestamp`, `source_context`
-- Engagement: `dwell_seconds` (time spent on entity)
+### IES Reader Architecture
 
-**Design Tokens** (`ies/design-tokens/`) — Single source of truth for IES design system:
-- **Package**: `@ies/design-tokens` v2.0.0
-  - 158 tokens: colors (entity/question types, semantic, glass), spacing (4px base), typography (Inter/Source Serif/JetBrains Mono), motion (durations/easings)
-  - Build tool: Style Dictionary 4.0.1
-  - Outputs: CSS variables, SCSS, TypeScript/JavaScript
-  - Command: `npm run build` → `dist/tokens.{css,scss,js,ts}`
-- **Token Categories**:
-  - Colors: 5-level backgrounds, 5-level text, 8 entity types + bg variants, 9 question classes + bg variants, semantic (success/warning/error/info), energy levels (ADHD mood-based), borders, glass effect
-  - Spacing: 0-32 scale (0px-128px), semantic radius (button/input/card/modal/chip/badge), breakpoints (sm/md/lg/xl/2xl)
-  - Typography: Font families (sans/serif/mono), sizes (xs-5xl, Major Third 1.25 ratio), weights (400-700), line heights, letter spacing
-  - Motion: Durations (instant 75ms → slower 500ms), easings (out/in/in-out/spring/linear), shadows (xs-xl), z-index layers (0-300)
-- **WCAG Compliance**: All text colors meet WCAG AA minimum (4.5:1 normal, 3.0:1 large)
-  - Primary text: 17.60:1 (AAA)
-  - Secondary text: 7.45:1 (AA)
-  - Muted text: 4.74:1 (AA, was 3.78:1 - fixed Dec 9)
-  - Subtle text: 3.52:1 (large text only)
-- **Accessibility**: Comprehensive `prefers-reduced-motion` support
-  - All animations/transitions reduced to 0.01ms when user prefers reduced motion
-  - Scroll behavior auto (disables smooth scrolling)
-  - Animation iteration count limited to 1
-- **Integration**: Import `@ies/design-tokens` in React/Svelte, use CSS vars or TypeScript constants
-- **Test HTML**: `ies/design-tokens/test.html` - Live token preview with all colors, spacing, typography, motion
+**Tech Stack:** React 19, TypeScript, Vite 7, Zustand 5, epub.js, framer-motion, Lucide icons
 
-**IES Reader Components** (`ies/reader/src/`):
-- `Reader.tsx` — epub.js wrapper with selection handling, sync status indicator
-  - Visual sync indicator with 4 states (idle/synced/syncing/error)
-  - Icons: CheckCircle2 (synced/idle), RefreshCcw (syncing), CloudOff (error)
-  - Toolbar integration with glassmorphic design
-- `Reader.css` — IES Design System v2 styling (dark theme, glassmorphism)
-  - Sync indicator animations (spin keyframe for syncing state)
-  - Flow toggle button with active state styling
-  - Mobile-responsive breakpoints (480px, 768px)
-- `styles/motion.css` — Accessibility-first motion system
-  - `prefers-reduced-motion: reduce` — Disables all animations/transitions (0.01ms)
-  - `prefers-reduced-motion: no-preference` — Smooth scrolling, default transitions (150ms fast)
-  - Utility classes: `.no-motion` (force disable), `.force-motion` (override)
-- `hooks/useReducedMotion.ts` — React hook for motion preference detection
-  - Returns boolean: true if user prefers reduced motion
-  - SSR-safe, listens for preference changes via `matchMedia`
-  - Use: Conditionally apply animations or adjust durations
-- `ErrorBoundary.tsx` — React error boundary component with graceful fallback UI
-  - Catches component errors using `getDerivedStateFromError()` and `componentDidCatch()`
-  - Displays error details (message, component stack) with expand/collapse
-  - Reset functionality via `handleReset()` to recover from errors
-  - Integrated in `App.tsx` wrapping Reader component
-  - Styling in `ErrorBoundary.css` with glassmorphic error card design
-- `.storybook/` — Storybook v8.5 configuration
-  - Addons: a11y (accessibility testing), vitest (unit tests), docs (auto-docs), interactions (interaction testing), chromatic (visual regression)
-  - Framework: React + Vite
-  - Stories: `**/*.stories.tsx` (11 components: Phase 1 + Foundation)
-  - Dark theme default: bg #0f0f10, text #f5f5f5
-  - Viewports: Mobile (375px), Tablet (768px), Desktop (1440px, default), Desktop Wide (1920px)
-  - Port: 6006
-  - Command: `pnpm storybook`
-  - CI/CD: Chromatic workflow (`.github/workflows/chromatic.yml`) runs on push/PR to master for visual regression testing
+**Components (18 total):**
+- Phase 1 (6): EntityBadge, QuestionClassBadge, ProgressRing, SearchInput, EntityCard, BreadcrumbTrail
+- Foundation (5): Button, Badge, Card, Chip, Input
+- Flow (10+): FlowPanel, FlowPanelTabs, JourneyTimeline, QuestionSelector, RelevantPassagesSection, WhatsNewSection, etc.
+- Utilities: ErrorBoundary, Reader (epub.js wrapper), LibraryBrowser
 
-**Phase 1 Components (Dec 2025):**
-- `components/EntityBadge.tsx` — Entity type indicator with icon + color
-  - 14 entity types: Concept, Person, Theory, Framework, Assessment, Spark, Insight, Thread, FavoriteProblem, Reframe, Pattern, DynamicPattern, StoryInsight, SchemaBreak
-  - Icons from Lucide (Lightbulb, User, FlaskConical, etc.)
-  - Sizes: sm (14px icon), md (16px), lg (20px)
-  - Interactive mode: role="button", keyboard support (Enter/Space)
-  - Story: `EntityBadge.stories.tsx` with all 14 types and size variants
-- `components/QuestionClassBadge.tsx` — Question class indicator for thinking sessions
-  - 9 question classes: schema-probe, boundary, dimensional, causal, counterfactual, anchor, perspective-shift, meta-cognitive, reflective-synthesis
-  - Icons from Lucide (Building2, Square, Ruler, Zap, etc.)
-  - Sizes: sm (12px icon), md (14px), lg (16px)
-  - Icon-only mode for compact display
-  - Story: `QuestionClassBadge.stories.tsx` with all 9 classes
-- `components/ProgressRing.tsx` — SVG circular progress indicator
-  - Sizes: sm (24px), md (40px), lg (64px), xl (96px)
-  - Variants: default, success, warning, error, info
-  - Optional center label (percentage or custom text)
-  - Accessibility: role="progressbar", aria-valuenow/min/max
-  - Story: `ProgressRing.stories.tsx` with all variants and sizes
-- `components/SearchInput.tsx` — Debounced search input with clear button
-  - Sizes: sm, md, lg
-  - Built-in debounce (configurable delay, default 0ms)
-  - Clear button (X icon) when value present
-  - Loading spinner state (Loader2 icon)
-  - Keyboard support: Escape clears input, Enter triggers onSubmit
-  - Accessibility: role="searchbox", aria-label
-  - Story: `SearchInput.stories.tsx` with debounce demo and states
-- `components/EntityCard.tsx` — Entity display card with expandable details
-  - Header: EntityBadge + Name
-  - Body: Description preview (2-3 lines, expandable)
-  - Footer: Connection count + source count + last visited timestamp
-  - States: selected (highlighted border), compact mode
-  - Actions: onViewDetails, onViewSources
-  - Keyboard navigable: Tab, Enter/Space to click
-  - Accessibility: role="article", aria-expanded
-  - Story: `EntityCard.stories.tsx` with all states
-- `components/BreadcrumbTrail.tsx` — Journey navigation trail
-  - Displays exploration path through knowledge graph
-  - Horizontal scroll with overflow handling
-  - Collapsible overflow menu (MoreHorizontal icon + dropdown)
-  - EntityBadge integration (optional)
-  - Max visible items (default 5), rest in dropdown
-  - Current item highlighted (aria-current)
-  - Click handler for navigation
-  - Accessibility: nav element with aria-label, ol/li structure
-  - Story: `BreadcrumbTrail.stories.tsx` with overflow demo
+**Hooks (8):** useSessionSync (5s/30s polling), useReadingPosition, useEntityLookup, useEntityOverlay, useEntityHighlighter, useFlowLayout, useQuestionSync, useReducedMotion
 
-**Foundation Components (existing):**
-- `components/Button.tsx` — Design system button component with variants
-  - Variants: primary, secondary, success, warning, danger
-  - Sizes: small, medium, large
-  - States: default, hover, active, disabled
-  - Full accessibility: ARIA labels, keyboard navigation
-  - Story: `Button.stories.tsx` with all variants and interaction tests
-- `components/Input.tsx` — Form input component with validation states
-  - Story: `Input.stories.tsx` with all input states
-- `components/Card.tsx` — Container card component
-  - Story: `Card.stories.tsx` with card variants
-- `components/Badge.tsx` — Label badge component
-  - Story: `Badge.stories.tsx` with badge styles
-- `components/Chip.tsx` — Interactive chip component
-  - Story: `Chip.stories.tsx` with chip variants
-- `FlowPanel.tsx` — Entity exploration panel
-- `useSessionSync` — Backend state sync hook (5s active / 30s background polling, 3s write debounce)
-  - Syncs context_id, question_id from flowStore → backend
-  - Polls journey_trail from backend (read-only, SiYuan writes)
-  - Adds entity visits via `addEntityVisit()` with dwell tracking
-  - Sets sync status: idle → syncing → synced/error (via flowStore.setSyncStatus)
-- `useReadingPosition` — CFI-based position tracking
-- `flowStore.ts` — Zustand state management with journey trail + sync status
-  - State: journeyTrail (JourneyTrailItem[]), lastAppSource (AppSource), syncStatus, syncError
-  - Actions: setJourneyTrail(), setLastAppSource(), setSyncStatus()
+**State:** flowStore.ts (Zustand) — journeyTrail, lastAppSource, syncStatus, active context/question
 
-**SiYuan Plugin** (`.worktrees/siyuan/ies/plugin/src/`):
-- `FlowMode.svelte` — Graph exploration (113KB)
-- `ForgeMode.svelte` — Structured thinking (110KB)
-- `FlowModeWithErrorHandling.svelte` — Error boundary wrapper for FlowMode
-  - Catches runtime errors (ErrorEvent, PromiseRejectionEvent)
-  - Displays graceful error UI via ErrorDisplay component
-  - Component re-mount on retry using `{#key componentKey}` pattern
-- `ForgeModeWithErrorHandling.svelte` — Error boundary wrapper for ForgeMode
-  - Same error handling pattern as FlowModeWithErrorHandling
-- `ErrorDisplay.svelte` — Reusable error UI component for Svelte
-  - Props: error, message, showDetails, showRetry
-  - Alert circle icon, error message, expandable stack trace
-  - Retry button dispatches 'retry' event
-  - Styled with SiYuan theme variables (b3-theme-error, b3-spacing-*)
-- `styles/design-system/colors.css` — WCAG AA compliant color system (Dec 9, 2025 update)
-  - Entity colors: WCAG AA minimum (4.5:1), AAA for primary text (17.60:1)
-  - Question class colors with accessible backgrounds
-  - Semantic colors (success/warning/error/info)
-  - Fixed contrast violations: text-muted (#6e6e73 → #7e7e85, 3.78:1 → 4.74:1)
-  - text-subtle: #6a6a70 (3.52:1, large text only)
-- `styles/design-system/animations.css` — Motion system with accessibility support
-  - Durations: instant (75ms) → slower (500ms)
-  - Easings: out, in, in-out, spring, linear
-  - Transition presets: fast, base, slow, spring
-  - Keyframe animations: fade-in, fade-out, slide-up, slide-down, scale-in
-  - `prefers-reduced-motion: reduce` — All animations/transitions reduced to 0.01ms
-  - Scroll behavior: auto (disables smooth scrolling for reduced motion)
-  - Animation iteration count: limited to 1 for reduced motion
-- `QuestionEditModal.svelte` — Question text and context link editor
-  - Multi-select for linked contexts
-  - Uses forwardProxy pattern for backend API calls
-- `UserQuestionsPanel.svelte` — User questions management panel
-  - CRUD operations for questions with delete confirmation
-- `ContextSyncService.ts` — Bidirectional session sync (5s visible / 30s hidden polling)
-  - Pushes local context/question changes to backend
-  - Pulls remote changes and updates local state (last-write-wins)
-  - Journey continuity: current_entity_id, journey_trail, last_app_source
-  - Visibility-based polling (faster when visible, slower when hidden)
+**Storybook:** v8.5 + a11y addon, Chromatic visual regression, 4 viewports (375px–1920px), dark theme default
+
+### Design Tokens (`@ies/design-tokens` v2.0.0)
+
+158 tokens across 4 categories, built with Style Dictionary 4.0.1:
+- **Colors:** 5-level backgrounds, 5-level text, 8 entity types + bg, 9 question classes + bg, semantic, energy levels, borders, glass
+- **Spacing:** 4px base unit (0–128px), semantic radius, breakpoints (480–1536px)
+- **Typography:** Inter/Source Serif/JetBrains Mono, Major Third 1.25 scale (12–48px)
+- **Motion:** 75–500ms durations, 5 easings, shadows (xs–xl), z-index layers (0–300)
+- **WCAG AA:** Primary text 17.60:1 (AAA), secondary 7.45:1, muted 4.74:1
+- **Accessibility:** `prefers-reduced-motion` reduces all animations to 0.01ms
+- **Build:** `npm run build` → `dist/tokens.{css,scss,js,ts}`
+
+### SiYuan Plugin (`.worktrees/siyuan/ies/plugin/src/`)
+
+- `FlowMode.svelte` (113KB) — Graph exploration
+- `ForgeMode.svelte` (110KB) — Structured thinking
+- `FlowModeWithErrorHandling.svelte` / `ForgeModeWithErrorHandling.svelte` — Error boundaries
+- `ContextSyncService.ts` — Bidirectional session sync (5s visible / 30s hidden polling, last-write-wins)
+- `styles/design-system/colors.css` — WCAG AA compliant color system
+- `styles/design-system/animations.css` — Motion system with reduced-motion support
+
+### CI/CD
+
+**Chromatic Visual Testing** (`.github/workflows/chromatic.yml`):
+- Triggers: push/PR to master (paths: `ies/reader/src/`, `.storybook/`, `ies/design-tokens/`)
+- Pipeline: pnpm install → build design tokens → Chromatic with TurboSnap
+- Auto-accepts on master merges, exits zero on visual changes
+
+### Backend Dependencies
+
+**Framework:** FastAPI, uvicorn, Pydantic 2, pydantic-settings
+**Databases:** neo4j, redis, qdrant-client
+**LLM:** anthropic, openai, tiktoken
+**Content:** trafilatura, yt-dlp, pypdf, pymupdf, ebooklib, beautifulsoup4, lxml
+**Dev:** pytest, pytest-asyncio, pytest-cov, ruff, mypy
+
+### MCP Servers (`.mcp.json`)
+
+| Server | Purpose |
+|--------|---------|
+| `annas` | Book discovery + download |
+| `ebook-mcp` | E-book processing |
+| `siyuan-mcp` | SiYuan note access |
+| `mcp-sequentialthinking-tools` | Sequential reasoning |
+| `clear-thought` | Thoughtbox integration |
+| `arxiv` | Research paper access |
+
+### Multi-Agent System (`.agents/`)
+
+3 agents: Claude (project manager), Codex (deep reasoning), Gemini (web research). Message queue with JSON files, shared context in `.agents/context/`.
 <!-- END AUTO-MANAGED -->
 
 <!-- AUTO-MANAGED: conventions -->
-<!-- Reserved for future use -->
+## Conventions
+
+**Python (Backend):**
+- Async-first: all services and API handlers use `async/await`
+- Pydantic v2 for all request/response schemas
+- Service pattern: thin API routes delegate to service classes
+- Neo4j/Redis clients are singletons with connection pooling
+- Tests: `pytest` with `asyncio_mode = "auto"`
+- Linting: `ruff` (line-length 100, Python 3.10+)
+- Type checking: `mypy` (strict mode)
+
+**TypeScript (Reader):**
+- React 19 + TypeScript strict
+- Zustand for state management
+- Lucide for icons
+- CSS modules per component (`.tsx` + `.css` pairs)
+- Stories for every component (`*.stories.tsx`)
+- Design tokens via CSS variables or TypeScript imports
+
+**Accessibility:**
+- WCAG AA minimum contrast (4.5:1 normal text, 3.0:1 large)
+- `prefers-reduced-motion` support in all animations
+- ARIA labels and keyboard navigation on interactive components
+
+**Git:**
+- Features developed in worktrees, not master
+- Master branch: backend APIs only
 <!-- END AUTO-MANAGED -->
